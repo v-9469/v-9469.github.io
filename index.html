@@ -931,9 +931,9 @@
           <canvas
             id="torus"
             tabindex="0"
-            aria-label="Interactive 3D wireframe torus. Use arrow keys to rotate, or drag with mouse/touch."
+            aria-label="Interactive 3D morphing wireframe sculpture. Use arrow keys to rotate, or drag with mouse/touch."
           ></canvas>
-          <span class="tiny cap">FIG.00 / drag to rotate</span>
+          <span class="tiny cap" id="shape">FIG.00 / torus · drag to rotate</span>
           <span class="tiny cap b" id="engine">three.js / wireframe torus</span>
         </div>
 
@@ -1538,15 +1538,17 @@
         });
       }
 
-      /* ---------- hero torus ---------- */
+      /* ---------- hero morphing wireframe ---------- */
       const canvas = $("#torus"),
         stage = $("#stage"),
         engineLabel = $("#engine");
       const R = 1,
         r = 0.4,
-        RINGS = 28,
-        PTS = 120,
-        MERI = 36;
+        RINGS = 36,
+        PTS = 144,
+        MERI = 44,
+        MERI_PTS = 60;
+      const shapeLabel = $("#shape");
       let spinOffset = 0,
         dragging = false,
         lastX = 0,
@@ -1589,6 +1591,165 @@
         if (e.key.startsWith("Arrow")) e.preventDefault();
       });
 
+      /* ---------- morphing wireframe: 9 parametric shapes ---------- */
+      const VEC_UP = [0, 0, 1];
+      const cross = (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+      ];
+      const unit = (a) => {
+        const l = Math.hypot(a[0], a[1], a[2]) || 1;
+        return [a[0] / l, a[1] / l, a[2] / l];
+      };
+      const spow = (t, e) => Math.sign(t) * Math.pow(Math.abs(t), e);
+      function trefoilPoint(u, v) {
+        const knot = (t) => {
+          const q = 0.9 + 0.38 * Math.cos(3 * t);
+          return [
+            q * Math.cos(2 * t),
+            q * Math.sin(2 * t),
+            0.38 * Math.sin(3 * t),
+          ];
+        };
+        const c = knot(u),
+          e = 0.0005,
+          a = knot(u - e),
+          b = knot(u + e),
+          T = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]),
+          N = unit(cross(T, VEC_UP)),
+          B = cross(T, N),
+          cr = 0.2 * Math.cos(v),
+          sr = 0.2 * Math.sin(v);
+        return [
+          c[0] + cr * N[0] + sr * B[0],
+          c[1] + cr * N[1] + sr * B[1],
+          c[2] + cr * N[2] + sr * B[2],
+        ];
+      }
+      function kleinPoint(u, v) {
+        const U = 2 * u,
+          h = U / 2,
+          sv = Math.sin(v),
+          s2 = Math.sin(2 * v),
+          q = 0.48 * (2 + Math.cos(h) * sv - Math.sin(h) * s2);
+        return [
+          q * Math.cos(U),
+          q * Math.sin(U),
+          0.48 * (Math.sin(h) * sv + Math.cos(h) * s2),
+        ];
+      }
+      function surfacePoint(si, u, v) {
+        const cu = Math.cos(u),
+          su = Math.sin(u),
+          cv = Math.cos(v),
+          sv = Math.sin(v);
+        switch (si) {
+          case 0: {
+            // torus: trigonometric ring
+            const rad = R + r * cv;
+            return [rad * cu, rad * su, r * sv];
+          }
+          case 1:
+            // sphere: spherical coordinates
+            return [1.25 * sv * cu, 1.25 * sv * su, 1.25 * cv];
+          case 2: {
+            // superquadric: signed fractional powers (rounded cube)
+            const rad = 1.25 * spow(cv, 0.35);
+            return [
+              rad * spow(cu, 0.35),
+              rad * spow(su, 0.35),
+              1.25 * spow(sv, 0.35),
+            ];
+          }
+          case 3:
+            // cylinder: constant radius, cosine height
+            return [cu, su, 1.15 * cv];
+          case 4: {
+            // bicone: absolute-value profile
+            const rad = 1.2 * (1 - Math.abs(cv));
+            return [rad * cu, rad * su, 1.25 * cv];
+          }
+          case 5: {
+            // hourglass: inverted absolute-value waist
+            const rad = 0.28 + 0.92 * Math.abs(cv);
+            return [rad * cu, rad * su, 1.25 * cv];
+          }
+          case 6: {
+            // ripple: harmonic modulation of the torus
+            const rad = 1 + 0.28 * Math.cos(5 * u) + 0.22 * cv;
+            return [rad * cu, rad * su, 0.4 * sv + 0.16 * Math.sin(5 * u)];
+          }
+          case 7:
+            // Klein bottle: figure-8 immersion with half-angle twist
+            return kleinPoint(u, v);
+          default:
+            // trefoil: tube around a (2,3) torus knot
+            return trefoilPoint(u, v);
+        }
+      }
+      const SHAPES = [
+        "torus",
+        "sphere",
+        "superquadric",
+        "cylinder",
+        "bicone",
+        "hourglass",
+        "ripple",
+        "klein",
+        "trefoil",
+      ];
+      const VERTS = RINGS * PTS + MERI * MERI_PTS;
+      const targets = SHAPES.map((_, si) => {
+        const arr = new Float32Array(VERTS * 3);
+        let idx = 0;
+        const push = (p) => {
+          arr[idx++] = p[0];
+          arr[idx++] = p[1];
+          arr[idx++] = p[2];
+        };
+        for (let k = 0; k < RINGS; k++) {
+          const v = (2 * Math.PI * k) / RINGS;
+          for (let j = 0; j < PTS; j++)
+            push(surfacePoint(si, (2 * Math.PI * j) / PTS, v));
+        }
+        for (let m = 0; m < MERI; m++) {
+          const u = (2 * Math.PI * m) / MERI;
+          for (let j = 0; j < MERI_PTS; j++)
+            push(surfacePoint(si, u, (2 * Math.PI * j) / MERI_PTS));
+        }
+        return arr;
+      });
+      const current = new Float32Array(VERTS * 3);
+      const HOLD = 1.4,
+        MORPH = 3.4,
+        STEP = HOLD + MORPH,
+        CYCLE = SHAPES.length * STEP;
+      let morphClock = 0,
+        morphLast = performance.now();
+      function morphPositions() {
+        const now = performance.now();
+        const dt = Math.min((now - morphLast) / 1000, 0.05);
+        morphLast = now;
+        if (!reduce) morphClock = (morphClock + dt) % CYCLE;
+        const i = Math.floor(morphClock / STEP);
+        const raw = Math.max(
+          0,
+          Math.min(1, (morphClock - i * STEP - HOLD) / MORPH),
+        );
+        // quintic smootherstep: zero velocity and acceleration at both ends
+        const s = raw * raw * raw * (raw * (raw * 6 - 15) + 10);
+        const A = targets[i],
+          B = targets[(i + 1) % SHAPES.length];
+        for (let k = 0; k < current.length; k++)
+          current[k] = A[k] + (B[k] - A[k]) * s;
+        const name = s < 0.5 ? SHAPES[i] : SHAPES[(i + 1) % SHAPES.length];
+        if (shapeLabel.dataset.shape !== name) {
+          shapeLabel.dataset.shape = name;
+          shapeLabel.textContent = `FIG.00 / ${name} · drag to rotate`;
+        }
+      }
+
       async function boot3D() {
         let THREE, renderer;
         try {
@@ -1610,90 +1771,61 @@
         group.rotation.order = "XYZ";
         scene.add(group);
 
-        // parallels: the concentric rings of the torus
+        // morphable wireframe: parallels + meridians driven by shared positions
+        morphPositions();
+        const paraAttrs = [],
+          meriAttrs = [];
         for (let k = 0; k < RINGS; k++) {
-          const th = (2 * Math.PI * k) / RINGS,
-            rad = R + r * Math.cos(th),
-            z = r * Math.sin(th),
-            p = new Float32Array(PTS * 3);
-          for (let j = 0; j < PTS; j++) {
-            const ph = (2 * Math.PI * j) / PTS;
-            p.set([rad * Math.cos(ph), rad * Math.sin(ph), z], j * 3);
-          }
           const g = new THREE.BufferGeometry();
-          g.setAttribute("position", new THREE.BufferAttribute(p, 3));
-          group.add(
-            new THREE.LineLoop(
-              g,
-              new THREE.LineBasicMaterial({
-                color: 0xffffff,
-                transparent: true,
-                opacity: 0.28 + 0.62 * (0.5 + 0.5 * Math.cos(th)),
-              }),
-            ),
+          const attr = new THREE.BufferAttribute(new Float32Array(PTS * 3), 3);
+          g.setAttribute("position", attr);
+          const line = new THREE.LineLoop(
+            g,
+            new THREE.LineBasicMaterial({
+              color: 0xffffff,
+              transparent: true,
+              opacity: 0.32 + 0.62 * (0.5 + 0.5 * Math.cos((2 * Math.PI * k) / RINGS)),
+            }),
           );
+          line.frustumCulled = false;
+          group.add(line);
+          paraAttrs.push(attr);
         }
-        // meridians: fine structure
         for (let m = 0; m < MERI; m++) {
-          const ph = (2 * Math.PI * m) / MERI,
-            p = new Float32Array(48 * 3);
-          for (let j = 0; j < 48; j++) {
-            const th = (2 * Math.PI * j) / 48,
-              rad = R + r * Math.cos(th);
-            p.set(
-              [rad * Math.cos(ph), rad * Math.sin(ph), r * Math.sin(th)],
-              j * 3,
-            );
-          }
           const g = new THREE.BufferGeometry();
-          g.setAttribute("position", new THREE.BufferAttribute(p, 3));
-          group.add(
-            new THREE.LineLoop(
-              g,
-              new THREE.LineBasicMaterial({
-                color: 0xffffff,
-                transparent: true,
-                opacity: 0.13,
-              }),
-            ),
+          const attr = new THREE.BufferAttribute(
+            new Float32Array(MERI_PTS * 3),
+            3,
           );
+          g.setAttribute("position", attr);
+          const line = new THREE.LineLoop(
+            g,
+            new THREE.LineBasicMaterial({
+              color: 0xffffff,
+              transparent: true,
+              opacity: 0.13,
+            }),
+          );
+          line.frustumCulled = false;
+          group.add(line);
+          meriAttrs.push(attr);
         }
-        // two orthogonal orbit rings around the torus (equator + meridian)
-        const orbitMat = new THREE.LineDashedMaterial({
-          color: 0xaaaaaa,
-          transparent: true,
-          opacity: 0.8,
-          dashSize: 0.06,
-          gapSize: 0.1,
-        });
-        const cubeGeo = new THREE.EdgesGeometry(
-          new THREE.BoxGeometry(0.16, 0.16, 0.16),
-        );
-        const cubeMat = new THREE.LineBasicMaterial({ color: 0xffffff });
-
-        function makeOrbit(points, rx, ry, rz) {
-          const g = new THREE.BufferGeometry();
-          g.setAttribute("position", new THREE.BufferAttribute(points, 3));
-          const line = new THREE.LineLoop(g, orbitMat);
-          line.computeLineDistances();
-          const grp = new THREE.Group();
-          grp.add(line);
-          const c = new THREE.LineSegments(cubeGeo, cubeMat);
-          grp.add(c);
-          grp.rotation.set(rx, ry, rz);
-          scene.add(grp);
-          return c;
+        function syncShape() {
+          let off = 0;
+          for (let k = 0; k < RINGS; k++) {
+            const len = PTS * 3;
+            paraAttrs[k].array.set(current.subarray(off, off + len));
+            paraAttrs[k].needsUpdate = true;
+            off += len;
+          }
+          for (let m = 0; m < MERI; m++) {
+            const len = MERI_PTS * 3;
+            meriAttrs[m].array.set(current.subarray(off, off + len));
+            meriAttrs[m].needsUpdate = true;
+            off += len;
+          }
         }
-
-        const op = new Float32Array(160 * 3),
-          op2 = new Float32Array(160 * 3);
-        for (let j = 0; j < 160; j++) {
-          const a = (2 * Math.PI * j) / 160;
-          op.set([1.85 * Math.cos(a), 1.85 * Math.sin(a), 0], j * 3);
-          op2.set([1.85 * Math.cos(a), 0, 1.85 * Math.sin(a)], j * 3);
-        }
-        const cube = makeOrbit(op, -0.5, 0, 0);
-        const cube2 = makeOrbit(op2, 0, Math.PI / 2, 0);
+        syncShape();
 
         function resize() {
           const w = stage.clientWidth,
@@ -1735,26 +1867,25 @@
           );
           group.rotation.x = tilt + tx + keyTilt;
           group.rotation.y = t + spinOffset + ty;
-          const a = performance.now() / 1800;
-          cube.position.set(1.85 * Math.cos(a), 1.85 * Math.sin(a), 0);
-          cube.rotation.set(a, a * 0.7, 0);
-          const a2 = a + Math.PI / 2;
-          cube2.position.set(1.85 * Math.cos(a2), 0, 1.85 * Math.sin(a2));
-          cube2.rotation.set(a2, a2 * 0.7, 0);
+          morphPositions();
+          syncShape();
           renderer.render(scene, camera);
         }
         requestAnimationFrame(frame);
         engineLabel.textContent =
           "three.js " +
           (THREE.REVISION ? "r" + THREE.REVISION : "") +
-          " / wireframe torus";
+          " / morphing wireframe";
       }
 
       /* 2D fallback: same maths, projected by hand (no WebGL or CDN blocked) */
       function fallback2D() {
-        engineLabel.textContent = "2d canvas / wireframe torus";
+        engineLabel.textContent = "2d canvas / morphing wireframe";
         const ctx = canvas.getContext("2d");
-        let t = 0;
+        let t = 0,
+          w = 0,
+          h = 0,
+          sc = 0;
         function size() {
           const d = Math.min(devicePixelRatio, 2);
           canvas.width = stage.clientWidth * d;
@@ -1767,9 +1898,9 @@
         function draw() {
           requestAnimationFrame(draw);
           if (!visible) return;
-          const w = stage.clientWidth,
-            h = stage.clientHeight,
-            sc = Math.min(w, h) * 0.27;
+          w = stage.clientWidth;
+          h = stage.clientHeight;
+          sc = Math.min(w, h) * 0.27;
           ctx.clearRect(0, 0, w, h);
           if (!reduce) t += 0.004;
           const a = t + spinOffset,
@@ -1778,29 +1909,51 @@
             vel *= 0.94;
             spinOffset += vel;
           }
+          morphPositions();
+          const ca = Math.cos(a),
+            sa = Math.sin(a),
+            cp = Math.cos(pitch),
+            sp = Math.sin(pitch);
+          function projectInto(idx) {
+            const x = current[idx],
+              y = current[idx + 1],
+              z = current[idx + 2];
+            const x2 = x * ca + z * sa,
+              z2 = -x * sa + z * ca;
+            const y3 = y * cp - z2 * sp,
+              z3 = y * sp + z2 * cp,
+              s = 1 / (1 - z3 / 6);
+            return [w / 2 + x2 * s * sc, h / 2 + y3 * s * sc];
+          }
+          // parallels + meridians from the current morphed shape
+          let off = 0;
           for (let k = 0; k < RINGS; k++) {
-            const th = (2 * Math.PI * k) / RINGS;
             ctx.beginPath();
-            for (let j = 0; j <= 96; j++) {
-              const ph = (2 * Math.PI * j) / 96,
-                rad = R + r * Math.cos(th),
-                x = rad * Math.cos(ph),
-                y = rad * Math.sin(ph),
-                z = r * Math.sin(th);
-              const x2 = x * Math.cos(a) + z * Math.sin(a),
-                z2 = -x * Math.sin(a) + z * Math.cos(a);
-              const y3 = y * Math.cos(pitch) - z2 * Math.sin(pitch),
-                z3 = y * Math.sin(pitch) + z2 * Math.cos(pitch),
-                s = 1 / (1 - z3 / 6);
-              j
-                ? ctx.lineTo(w / 2 + x2 * s * sc, h / 2 + y3 * s * sc)
-                : ctx.moveTo(w / 2 + x2 * s * sc, h / 2 + y3 * s * sc);
+            for (let j = 0; j <= PTS; j++) {
+              const [px, py] = projectInto(
+                off + (j % PTS) * 3,
+              );
+              j ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
             }
             ctx.strokeStyle = `rgba(244,244,244,${
-              0.28 + 0.62 * (0.5 + 0.5 * Math.cos(th))
+              0.32 + 0.62 * (0.5 + 0.5 * Math.cos((2 * Math.PI * k) / RINGS))
             })`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            off += PTS * 3;
+          }
+          for (let m = 0; m < MERI; m++) {
+            ctx.beginPath();
+            for (let j = 0; j <= MERI_PTS; j++) {
+              const [px, py] = projectInto(
+                off + (j % MERI_PTS) * 3,
+              );
+              j ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+            }
+            ctx.strokeStyle = "rgba(244,244,244,0.13)";
             ctx.lineWidth = 0.8;
             ctx.stroke();
+            off += MERI_PTS * 3;
           }
         }
         draw();
