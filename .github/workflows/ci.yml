@@ -27,17 +27,85 @@ jobs:
             exit 1
           }
 
-      - name: Check HTML for broken anchors
+      - name: Validate UTF-8 across tracked text files
+        run: |
+          python - <<'PY'
+          import subprocess
+          from pathlib import Path
+          files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          bad = []
+          for name in files:
+              try:
+                  Path(name).read_text(encoding="utf-8")
+              except UnicodeDecodeError as exc:
+                  bad.append(f"{name}: {exc}")
+          if bad:
+              print("INVALID UTF-8:", *bad, sep="\n")
+              raise SystemExit(1)
+          print(f"All {len(files)} tracked files are valid UTF-8.")
+          PY
+
+      - name: Check HTML and Markdown for broken anchors
         run: |
           python - <<'PY'
           from pathlib import Path
           import re
-          html = Path("index.html").read_text()
-          ids = set(re.findall(r'id="([^"]+)"', html))
-          refs = set(re.findall(r'href="#([^"]+)"', html))
-          broken = refs - ids
+
+          index = Path("index.html").read_text(encoding="utf-8")
+          page_ids = set(re.findall(r'id="([^"]+)"', index))
+          errors = []
+
+          # index.html: same-page #anchor links
+          refs = set(re.findall(r'href="#([^"]+)"', index))
+          broken = refs - page_ids
           if broken:
-            print("BROKEN ANCHORS:", sorted(broken))
-            raise SystemExit(1)
+              errors.append(f"index.html broken anchors: {sorted(broken)}")
+
+          # 404.html: root-relative /#anchor links resolve against index.html
+          not_found = Path("404.html").read_text(encoding="utf-8")
+          refs = set(re.findall(r'href="/#([^"]+)"', not_found))
+          broken = refs - page_ids
+          if broken:
+              errors.append(f"404.html broken root anchors: {sorted(broken)}")
+          if re.search(r'href="#', not_found):
+              errors.append("404.html has same-page # links that cannot resolve")
+
+          # README.md: GitHub heading slugs
+          readme = Path("README.md").read_text(encoding="utf-8")
+          slugs = set()
+          for line in readme.splitlines():
+              m = re.match(r"^#+\s+(.*)", line)
+              if m:
+                  slug = re.sub(r"[^\w\s-]", "", m.group(1).lower()).strip().replace(" ", "-")
+                  slugs.add(slug)
+          refs = set(re.findall(r"\]\(#([^)]+)\)", readme))
+          broken = refs - slugs
+          if broken:
+              errors.append(f"README.md broken anchors: {sorted(broken)}")
+
+          if errors:
+              print("\n".join(errors))
+              raise SystemExit(1)
           print("All internal anchors resolve.")
+          PY
+
+      - name: Verify key index.html features are present
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          required = [
+              "skip-link",
+              'rel="modulepreload"',
+              'type="application/ld+json"',
+              'property="og:image"',
+              'tabindex="0"',
+              "visibilitychange",
+              "keydown",
+          ]
+          missing = [item for item in required if item not in html]
+          if missing:
+              print("MISSING index.html FEATURES:", missing)
+              raise SystemExit(1)
+          print("All required features present.")
           PY

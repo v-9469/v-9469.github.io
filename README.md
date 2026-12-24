@@ -9,7 +9,7 @@
 [![Email](https://img.shields.io/badge/Email-svishalreddy2005-000000?style=for-the-badge&logo=gmail&logoColor=white&labelColor=000000)](mailto:svishalreddy2005@gmail.com)
 [![Portfolio](https://img.shields.io/badge/Live_page-v--9469.github.io-ffffff?style=for-the-badge&labelColor=000000&color=ffffff&logoColor=black)](https://v-9469.github.io/)
 
-**[Experience](#experience) · [Selected work](#selected-work) · [The stack](#the-stack) · [Timeline](#timeline) · [Record](#record) · [Contact](#contact)**
+**[Experience](#02-experience) · [Selected work](#03-selected-work) · [The stack](#04-the-stack) · [Timeline](#05-timeline) · [Record](#06-record) · [Contact](#07-contact)**
 
 </div>
 

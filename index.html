@@ -18,11 +18,62 @@
       content="Spring Boot, FastAPI, AWS, Docker, CI/CD, tests."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://v-9469.github.io/" />
+    <meta property="og:image" content="https://v-9469.github.io/assets/hero.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Vishal S | Backend &amp; Cloud Engineer" />
+    <meta
+      name="twitter:description"
+      content="Backend services in Java/Spring Boot and Python/FastAPI, shipped to AWS through CI/CD."
+    />
 
     <script type="importmap">
       {
         "imports": {
           "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
+        }
+      }
+    </script>
+    <link
+      rel="modulepreload"
+      href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
+      integrity="sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn"
+      crossorigin="anonymous"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Vishal S",
+        "url": "https://v-9469.github.io/",
+        "image": "https://v-9469.github.io/assets/hero.svg",
+        "jobTitle": "Backend & Cloud Engineer",
+        "worksFor": { "@type": "Organization", "name": "UNext Learning" },
+        "alumniOf": {
+          "@type": "CollegeOrUniversity",
+          "name": "Bangalore Institute of Technology"
+        },
+        "knowsAbout": [
+          "Java",
+          "Spring Boot",
+          "Python",
+          "FastAPI",
+          "AWS",
+          "Docker",
+          "CI/CD",
+          "PostgreSQL",
+          "MongoDB",
+          "Redis"
+        ],
+        "sameAs": [
+          "https://github.com/v-9469",
+          "https://www.linkedin.com/in/s-vishal-reddy"
+        ],
+        "email": "svishalreddy2005@gmail.com",
+        "address": {
+          "@type": "PostalAddress",
+          "addressLocality": "Bengaluru",
+          "addressCountry": "IN"
         }
       }
     </script>
@@ -64,6 +115,13 @@
       ::selection {
         background: var(--ink);
         color: var(--bg);
+      }
+      /* focus visible */
+      a:focus-visible,
+      .btn:focus-visible,
+      canvas:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
       }
       .mono {
         font-family: var(--mono);
@@ -120,6 +178,32 @@
       }
       main {
         margin-left: var(--rail);
+      }
+      .skip-link {
+        position: absolute;
+        left: -9999px;
+        top: auto;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        z-index: -1;
+      }
+      .skip-link:focus {
+        position: absolute;
+        left: var(--rail);
+        top: 0;
+        width: auto;
+        height: auto;
+        padding: 8px 16px;
+        background: var(--bg);
+        color: var(--ink);
+        border: 1px solid var(--ink);
+        z-index: 100;
+        text-decoration: underline;
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
       }
 
       /* ---------- hero ---------- */
@@ -446,6 +530,10 @@
       }
       .card:hover {
         background: var(--panel);
+      }
+      .card:active {
+        background: var(--panel);
+        transform: none;
       }
       .card .fig {
         display: flex;
@@ -836,12 +924,14 @@
     </nav>
 
     <main>
+      <a class="skip-link" href="#top">Skip to content</a>
       <!-- ================= HERO ================= -->
       <header class="hero" id="top">
         <div class="stage" id="stage">
           <canvas
             id="torus"
-            aria-label="Interactive 3D wireframe torus. Drag to rotate."
+            tabindex="0"
+            aria-label="Interactive 3D wireframe torus. Use arrow keys to rotate, or drag with mouse/touch."
           ></canvas>
           <span class="tiny cap">FIG.00 / drag to rotate</span>
           <span class="tiny cap b" id="engine">three.js / wireframe torus</span>
@@ -851,7 +941,7 @@
           <span class="tiny">Hello, I am</span>
           <h1>Vishal&nbsp;S</h1>
           <div class="rule"></div>
-          <div class="role" id="role">Backend Engineer</div>
+          <div class="role" id="role" aria-live="off" aria-atomic="true">Backend Engineer</div>
           <p>
             Computer Science (Data Science) undergraduate at BIT, Bengaluru. I
             build backend services in <b>Java / Spring Boot</b> and
@@ -1385,15 +1475,28 @@
       ];
       let ri = 0;
       const roleEl = $("#role");
-      if (!reduce)
-        setInterval(() => {
+      let roleTimer = null;
+      if (!reduce) {
+        const tick = () => {
           roleEl.style.opacity = 0;
           setTimeout(() => {
             ri = (ri + 1) % roles.length;
             roleEl.textContent = roles[ri];
             roleEl.style.opacity = 1;
           }, 350);
-        }, 2800);
+        };
+        const start = () => {
+          if (!roleTimer) roleTimer = setInterval(tick, 2800);
+        };
+        const stop = () => {
+          clearInterval(roleTimer);
+          roleTimer = null;
+        };
+        start();
+        document.addEventListener("visibilitychange", () => {
+          document.hidden ? stop() : start();
+        });
+      }
 
       /* ---------- burst (svg) ---------- */
       (() => {
@@ -1447,16 +1550,20 @@
       let spinOffset = 0,
         dragging = false,
         lastX = 0,
+        lastY = 0,
         vel = 0,
         mx = 0,
         my = 0,
-        visible = true;
+        visible = true,
+        keyTilt = 0;
+      const dragPos = { x: 0, y: 0, z: 0 };
       new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(
         stage,
       );
       canvas.addEventListener("pointerdown", (e) => {
         dragging = true;
         lastX = e.clientX;
+        lastY = e.clientY;
         canvas.setPointerCapture(e.pointerId);
       });
       canvas.addEventListener("pointermove", (e) => {
@@ -1464,14 +1571,23 @@
         mx = (e.clientX - b.left) / b.width - 0.5;
         my = (e.clientY - b.top) / b.height - 0.5;
         if (dragging) {
-          vel = (e.clientX - lastX) * 0.008;
-          spinOffset += vel;
+          dragPos.x += (e.clientX - lastX) * 0.015;
+          dragPos.y -= (e.clientY - lastY) * 0.015;
           lastX = e.clientX;
+          lastY = e.clientY;
         }
       });
       ["pointerup", "pointercancel"].forEach((t) =>
         canvas.addEventListener(t, () => (dragging = false)),
       );
+      canvas.addEventListener("keydown", (e) => {
+        const step = 0.05;
+        if (e.key === "ArrowLeft") spinOffset -= step;
+        if (e.key === "ArrowRight") spinOffset += step;
+        if (e.key === "ArrowUp") keyTilt = Math.max(-0.6, keyTilt - step);
+        if (e.key === "ArrowDown") keyTilt = Math.min(0.6, keyTilt + step);
+        if (e.key.startsWith("Arrow")) e.preventDefault();
+      });
 
       async function boot3D() {
         let THREE, renderer;
@@ -1542,33 +1658,42 @@
             ),
           );
         }
-        // orbit ring + a small cube travelling on it
-        const orbit = new THREE.Group();
-        scene.add(orbit);
-        const op = new Float32Array(160 * 3);
+        // two orthogonal orbit rings around the torus (equator + meridian)
+        const orbitMat = new THREE.LineDashedMaterial({
+          color: 0xaaaaaa,
+          transparent: true,
+          opacity: 0.8,
+          dashSize: 0.06,
+          gapSize: 0.1,
+        });
+        const cubeGeo = new THREE.EdgesGeometry(
+          new THREE.BoxGeometry(0.16, 0.16, 0.16),
+        );
+        const cubeMat = new THREE.LineBasicMaterial({ color: 0xffffff });
+
+        function makeOrbit(points, rx, ry, rz) {
+          const g = new THREE.BufferGeometry();
+          g.setAttribute("position", new THREE.BufferAttribute(points, 3));
+          const line = new THREE.LineLoop(g, orbitMat);
+          line.computeLineDistances();
+          const grp = new THREE.Group();
+          grp.add(line);
+          const c = new THREE.LineSegments(cubeGeo, cubeMat);
+          grp.add(c);
+          grp.rotation.set(rx, ry, rz);
+          scene.add(grp);
+          return c;
+        }
+
+        const op = new Float32Array(160 * 3),
+          op2 = new Float32Array(160 * 3);
         for (let j = 0; j < 160; j++) {
           const a = (2 * Math.PI * j) / 160;
           op.set([1.85 * Math.cos(a), 1.85 * Math.sin(a), 0], j * 3);
+          op2.set([1.85 * Math.cos(a), 0, 1.85 * Math.sin(a)], j * 3);
         }
-        const og = new THREE.BufferGeometry();
-        og.setAttribute("position", new THREE.BufferAttribute(op, 3));
-        orbit.add(
-          new THREE.LineLoop(
-            og,
-            new THREE.LineDashedMaterial({
-              color: 0x777777,
-              dashSize: 0.06,
-              gapSize: 0.08,
-            }),
-          ),
-        );
-        orbit.children[0].computeLineDistances();
-        const cube = new THREE.LineSegments(
-          new THREE.EdgesGeometry(new THREE.BoxGeometry(0.16, 0.16, 0.16)),
-          new THREE.LineBasicMaterial({ color: 0xffffff }),
-        );
-        orbit.add(cube);
-        orbit.rotation.set(1.05, 0.2, 0.35);
+        const cube = makeOrbit(op, -0.5, 0, 0);
+        const cube2 = makeOrbit(op2, 0, Math.PI / 2, 0);
 
         function resize() {
           const w = stage.clientWidth,
@@ -1601,11 +1726,21 @@
           }
           tx += (my * 0.35 - tx) * 0.05;
           ty += (mx * 0.45 - ty) * 0.05;
-          group.rotation.x = tilt + tx;
+          // 3D drift (non-repeating via irrational frequency ratios)
+          const driftTime = performance.now() / 2000;
+          group.position.set(
+            dragPos.x + Math.sin(driftTime) * 0.35,
+            dragPos.y + Math.cos(driftTime * 0.7) * 0.35,
+            Math.sin(driftTime * 1.3) * 0.25,
+          );
+          group.rotation.x = tilt + tx + keyTilt;
           group.rotation.y = t + spinOffset + ty;
           const a = performance.now() / 1800;
           cube.position.set(1.85 * Math.cos(a), 1.85 * Math.sin(a), 0);
           cube.rotation.set(a, a * 0.7, 0);
+          const a2 = a + Math.PI / 2;
+          cube2.position.set(1.85 * Math.cos(a2), 0, 1.85 * Math.sin(a2));
+          cube2.rotation.set(a2, a2 * 0.7, 0);
           renderer.render(scene, camera);
         }
         requestAnimationFrame(frame);
@@ -1637,7 +1772,8 @@
             sc = Math.min(w, h) * 0.27;
           ctx.clearRect(0, 0, w, h);
           if (!reduce) t += 0.004;
-          const a = t + spinOffset;
+          const a = t + spinOffset,
+            pitch = tilt + keyTilt;
           if (!dragging) {
             vel *= 0.94;
             spinOffset += vel;
@@ -1653,8 +1789,8 @@
                 z = r * Math.sin(th);
               const x2 = x * Math.cos(a) + z * Math.sin(a),
                 z2 = -x * Math.sin(a) + z * Math.cos(a);
-              const y3 = y * Math.cos(tilt) - z2 * Math.sin(tilt),
-                z3 = y * Math.sin(tilt) + z2 * Math.cos(tilt),
+              const y3 = y * Math.cos(pitch) - z2 * Math.sin(pitch),
+                z3 = y * Math.sin(pitch) + z2 * Math.cos(pitch),
                 s = 1 / (1 - z3 / 6);
               j
                 ? ctx.lineTo(w / 2 + x2 * s * sc, h / 2 + y3 * s * sc)
